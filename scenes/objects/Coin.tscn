@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/objects/coin.gd" id="1_coin"]
+
+[sub_resource type="CircleShape2D" id="Circle_coin"]
+radius = 17.0
+
+[node name="Coin" type="Area2D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_coin")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("Circle_coin")
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+texture_filter = 1

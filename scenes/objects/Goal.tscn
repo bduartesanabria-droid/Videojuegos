@@ -1,0 +1,15 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/goal.gd" id="1_goal"]
+
+[sub_resource type="RectangleShape2D" id="Rectangle_goal"]
+size = Vector2(44, 62)
+
+[node name="Goal" type="Area2D"]
+collision_layer = 0
+collision_mask = 1
+script = ExtResource("1_goal")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -28)
+shape = SubResource("Rectangle_goal")
