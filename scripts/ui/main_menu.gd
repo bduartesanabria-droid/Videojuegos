@@ -1,6 +1,7 @@
 extends Control
 
 signal play_requested
+signal continue_requested
 signal levels_requested
 signal options_requested
 signal credits_requested
@@ -13,6 +14,13 @@ var _background: TextureRect
 var _hero: Sprite2D
 var _crystal: Polygon2D
 var _time := 0.0
+var _has_continue := false
+var _save_status := "new"
+
+
+func configure(has_continue: bool, save_status: String = "new") -> void:
+	_has_continue = has_continue
+	_save_status = save_status
 
 
 func _ready() -> void:
@@ -35,16 +43,26 @@ func _ready() -> void:
 	accent.color = Color("#e7bd53")
 	add_child(accent)
 
-	var play_button := UI_THEME.button(self, "JUGAR", Rect2(42, 187, 282, 29), true)
+	var button_start_y := 187.0
+	if _has_continue:
+		var continue_button := UI_THEME.button(self, "CONTINUAR PARTIDA", Rect2(42, 181, 282, 27), true)
+		continue_button.pressed.connect(func() -> void: continue_requested.emit())
+		button_start_y = 211.0
+	var play_button := UI_THEME.button(self, "JUGAR", Rect2(42, button_start_y, 282, 27 if _has_continue else 29), not _has_continue)
 	play_button.pressed.connect(func() -> void: play_requested.emit())
-	var level_button := UI_THEME.button(self, "SELECCIONAR NIVEL", Rect2(42, 220, 282, 29))
+	var level_button := UI_THEME.button(self, "SELECCIONAR NIVEL", Rect2(42, button_start_y + 32, 282, 27 if _has_continue else 29))
 	level_button.pressed.connect(func() -> void: levels_requested.emit())
-	var options_button := UI_THEME.button(self, "OPCIONES", Rect2(42, 253, 282, 29))
+	var options_button := UI_THEME.button(self, "OPCIONES", Rect2(42, button_start_y + 64, 282, 27 if _has_continue else 29))
 	options_button.pressed.connect(func() -> void: options_requested.emit())
-	var credits_button := UI_THEME.button(self, "CRÉDITOS", Rect2(42, 286, 136, 29))
+	var final_row_y := button_start_y + 96
+	var credits_button := UI_THEME.button(self, "CRÉDITOS", Rect2(42, final_row_y, 136 if _has_continue else 136, 27 if _has_continue else 29))
 	credits_button.pressed.connect(func() -> void: credits_requested.emit())
-	var quit_button := UI_THEME.button(self, "SALIR", Rect2(188, 286, 136, 29))
+	var quit_button := UI_THEME.button(self, "SALIR", Rect2(188, final_row_y, 136, 27 if _has_continue else 29))
 	quit_button.pressed.connect(func() -> void: quit_requested.emit())
+	if _save_status == "corrupt":
+		UI_THEME.label(self, "AVISO: No se pudo leer el guardado. Se iniciará una partida nueva.", Rect2(22, 344, 596, 14), 7, Color("#ffd2bd"), HORIZONTAL_ALIGNMENT_CENTER)
+	elif _save_status == "recovered_backup":
+		UI_THEME.label(self, "Se recuperó el progreso desde una copia de respaldo.", Rect2(22, 344, 596, 14), 7, Color("#ffe28a"), HORIZONTAL_ALIGNMENT_CENTER)
 
 	var ground_shadow := ColorRect.new()
 	ground_shadow.position = Vector2(389, 308)

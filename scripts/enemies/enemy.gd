@@ -25,6 +25,7 @@ var behavior_mode: int = BehaviorMode.PATROL
 @export var ambush_delay := 0.38
 @export var ambush_active_time := 2.8
 @export var projectile_speed := 300.0
+@export var persistence_id: StringName = &""
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
@@ -257,6 +258,7 @@ func _die() -> void:
 	set_collision_layer_value(1, false)
 	set_collision_mask_value(1, false)
 	collision_shape.set_deferred("disabled", true)
+	GameState.mark_collected(persistence_id)
 	defeated.emit(score_reward)
 	AudioManager.play_sfx(&"enemy_defeat", 70)
 	VISUAL_EFFECTS.spawn_pixel_burst(get_parent(), global_position, Color("#f3d16f"), 10)

@@ -7,6 +7,7 @@ var boss_patterns_seen: Dictionary = {}
 var boss_phases_seen: Dictionary = {}
 var boss_damage_count := 0
 var _completed := false
+var _main_instance: Node
 
 
 func _initialize() -> void:
@@ -29,6 +30,12 @@ func _run_tests() -> void:
 	if game_state == null:
 		_finish()
 		return
+	var save_manager := root.get_node_or_null("SaveManager")
+	_check(save_manager != null, "SaveManager continúa configurado como autoload")
+	if save_manager == null:
+		_finish()
+		return
+	save_manager.call("set_test_storage", "functional", true)
 	game_state.call("reset_run")
 	if not InputMap.has_action("run"):
 		InputMap.add_action("run")
@@ -41,6 +48,7 @@ func _run_tests() -> void:
 		_finish()
 		return
 	var main := main_scene.instantiate()
+	_main_instance = main
 	root.add_child(main)
 	await _wait_physics(2)
 	var start_button := _find_button(main.get("ui_layer"), "JUGAR")
@@ -56,6 +64,9 @@ func _run_tests() -> void:
 		_check(level != null and int(level.get("level_number")) == level_number, "Se instancia el nivel %d" % level_number)
 		if level == null:
 			break
+		var audio_manager := root.get_node_or_null("AudioManager")
+		var expected_music: Array[StringName] = [&"forest", &"deep_forest", &"cave", &"swamp", &"boss"]
+		_check(audio_manager != null and StringName(audio_manager.get("current_track")) == expected_music[level_number - 1], "El nivel %d selecciona su música" % level_number)
 		await _test_level(level, level_number)
 		if level_number == 1:
 			await _test_stage4_gameplay(level)
@@ -74,6 +85,7 @@ func _run_tests() -> void:
 			_check(int(main.get("level_number")) == 5, "La secuencia final no intenta cargar un sexto nivel")
 			var result_layer := main.get("ui_layer") as CanvasLayer
 			_check(_find_button(result_layer, "JUGAR DE NUEVO") != null, "La victoria permite reiniciar")
+			_check(StringName(audio_manager.get("current_track")) == &"victory", "La victoria cambia a su pista musical")
 			_check(_tree_contains_text(result_layer, "Enemigos derrotados"), "La pantalla final presenta estadísticas de combate")
 			var retry := _find_button(result_layer, "JUGAR DE NUEVO")
 			if retry == null:
@@ -81,7 +93,7 @@ func _run_tests() -> void:
 			retry.pressed.emit()
 			await _wait_physics(5)
 			_check(int(main.get("level_number")) == 1 and int(game_state.get("score")) == 0, "Reiniciar comienza una partida nueva")
-			_check(int(game_state.get("lives")) == 3 and not game_state.call("has_ability", &"double_jump"), "Reiniciar restablece vidas y habilidades")
+			_check(int(game_state.get("lives")) == 3 and game_state.call("has_ability", &"double_jump"), "Reiniciar restablece vidas y conserva habilidades persistentes")
 			var restarted_level := main.get("current_level") as Node
 			var restarted_player := restarted_level.get("player") as CharacterBody2D
 			for hit in 3:
@@ -702,4 +714,14 @@ func _check(condition: bool, description: String) -> void:
 func _finish() -> void:
 	_completed = true
 	print("=== Resultado: %d comprobaciones, %d fallos ===" % [checks, failures])
+	var save_manager := root.get_node_or_null("SaveManager")
+	if save_manager != null:
+		save_manager.call("clear_test_storage")
+	if is_instance_valid(_main_instance):
+		_main_instance.queue_free()
+	var audio_manager := root.get_node_or_null("AudioManager")
+	if audio_manager != null:
+		audio_manager.call("shutdown_for_exit")
+	await create_timer(0.8, true).timeout
+	await _wait_physics(3)
 	quit(1 if failures > 0 else 0)

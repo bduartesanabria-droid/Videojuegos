@@ -36,6 +36,12 @@ func _ready() -> void:
 	_show_main_menu()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		SaveManager.sync_run_from_game_state()
+		SaveManager.save_now()
+
+
 func _input(event: InputEvent) -> void:
 	if _waiting_rebind_action.is_empty():
 		return
@@ -66,8 +72,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_main_menu() -> void:
-	_set_screen(MAIN_MENU_SCENE, &"main")
+	var main_menu := MAIN_MENU_SCENE.instantiate() as Control
+	main_menu.call("configure", SaveManager.has_resumable_run(), String(SaveManager.get("profile_status")))
+	_set_screen_node(main_menu, &"main")
 	active_screen.play_requested.connect(_start_game)
+	active_screen.continue_requested.connect(_continue_run)
 	active_screen.levels_requested.connect(_show_level_select)
 	active_screen.options_requested.connect(_open_main_options)
 	active_screen.credits_requested.connect(_show_credits)
@@ -153,6 +162,18 @@ func _start_level_fresh(starting_level: int) -> void:
 	level_number = clampi(starting_level, 1, LEVEL_SCENES.size())
 	selected_level = level_number
 	collected_coins = 0
+	SaveManager.begin_new_run(level_number)
+	_load_level()
+
+
+func _continue_run() -> void:
+	var resumed := SaveManager.resume_run()
+	if resumed.is_empty():
+		_show_main_menu()
+		return
+	level_number = clampi(int(resumed.get("current_level", 1)), 1, LEVEL_SCENES.size())
+	selected_level = level_number
+	collected_coins = int(GameState.get("coins"))
 	_load_level()
 
 
@@ -175,11 +196,13 @@ func _on_level_completed(completed_level: int, _coins: int) -> void:
 	GameState.unlock_next_level(completed_level)
 	collected_coins = GameState.coins
 	if completed_level >= LEVEL_SCENES.size():
+		SaveManager.finish_run(true)
 		retry_level_number = 1
 		AudioManager.play_music(&"victory")
 		_show_result(true)
 		return
 	retry_level_number = completed_level
+	SaveManager.advance_after_level(completed_level)
 	level_number = completed_level + 1
 	_show_intermission(completed_level)
 
@@ -197,6 +220,8 @@ func _show_intermission(completed_level: int) -> void:
 
 func _show_result(won: bool) -> void:
 	retry_level_number = 1 if won else level_number
+	if not won:
+		SaveManager.finish_run(false)
 	_remove_level()
 	var data := _result_data(won, won, level_number)
 	_show_results(data)
@@ -221,6 +246,8 @@ func _result_data(won: bool, final_result: bool, completed_level: int) -> Dictio
 		"crystals": GameState.crystals,
 		"enemies_defeated": GameState.enemies_defeated,
 		"lives": GameState.lives,
+		"best_score": GameState.best_score,
+		"lifetime_statistics": GameState.lifetime_statistics.duplicate(true),
 	}
 
 
@@ -267,6 +294,7 @@ func _retry_level() -> void:
 		elif not _level_entry_snapshot.is_empty():
 			GameState.restore_run(_level_entry_snapshot)
 			level_number = retry_level_number
+			SaveManager.resume_current_run(level_number)
 			_load_level()
 		else:
 			_start_level_fresh(1)
@@ -282,6 +310,9 @@ func _return_to_menu() -> void:
 	_paused = false
 	get_tree().paused = false
 	AudioManager.set_music_ducked(false)
+	if current_level != null:
+		SaveManager.sync_run_from_game_state()
+		SaveManager.save_now()
 	_remove_level()
 	_show_main_menu()
 
@@ -302,6 +333,8 @@ func _begin_rebinding(action: StringName) -> void:
 
 func _quit_game() -> void:
 	AudioManager.play_sfx(&"ui_accept")
+	SaveManager.sync_run_from_game_state()
+	SaveManager.save_now()
 	get_tree().quit()
 
 

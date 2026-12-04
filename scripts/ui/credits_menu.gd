@@ -15,7 +15,7 @@ func _ready() -> void:
 	UI_THEME.label(self, "Motor", Rect2(106, 150, 428, 20), 12, Color("#f5d276"), HORIZONTAL_ALIGNMENT_CENTER)
 	UI_THEME.label(self, "Godot Engine 4.7.2 · MIT License", Rect2(106, 170, 428, 20), 10, Color("#fff4d2"), HORIZONTAL_ALIGNMENT_CENTER)
 	UI_THEME.label(self, "Gráficos", Rect2(106, 201, 428, 20), 12, Color("#f5d276"), HORIZONTAL_ALIGNMENT_CENTER)
-	UI_THEME.label(self, "Hojas de recursos incluidas en el proyecto; autoría y licencia no especificadas.", Rect2(90, 221, 460, 28), 8, Color("#e0e8d1"), HORIZONTAL_ALIGNMENT_CENTER)
+	UI_THEME.label(self, "Hojas incluidas: autoría/licencia no especificadas. Icono original del proyecto: CC0 1.0.", Rect2(90, 221, 460, 28), 8, Color("#e0e8d1"), HORIZONTAL_ALIGNMENT_CENTER)
 	UI_THEME.label(self, "Audio", Rect2(106, 250, 428, 18), 11, Color("#f5d276"), HORIZONTAL_ALIGNMENT_CENTER)
 	UI_THEME.label(self, "Música y efectos originales sintetizados · CC0 1.0", Rect2(90, 267, 460, 18), 8, Color("#e0e8d1"), HORIZONTAL_ALIGNMENT_CENTER)
 	var back := UI_THEME.button(self, "VOLVER", Rect2(222, 318, 196, 29))

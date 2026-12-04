@@ -16,7 +16,7 @@ const LEVEL_ART := [
 	preload("res://assets/escenarios/bosque.png"),
 	preload("res://assets/escenarios/cueva.png"),
 	preload("res://assets/escenarios/bosque.png"),
-	preload("res://assets/escenarios/bosque.png"),
+	preload("res://assets/escenarios/decoracion/ruinas_piedra.png"),
 ]
 const LEVEL_TINTS := [
 	Color("#bde59d"), Color("#819978"), Color("#aaa8e1"), Color("#a5b16b"), Color("#d8ad69"),
@@ -59,7 +59,7 @@ func _ready() -> void:
 		add_child(shade)
 		var button := UI_THEME.button(self, caption, card_rect, available, not available)
 		var card_style := StyleBoxFlat.new()
-		card_style.bg_color = Color(0.03, 0.08, 0.06, 0.18)
+		card_style.bg_color = Color(0.03, 0.08, 0.06, 0.4)
 		card_style.border_color = Color("#d5b95f")
 		card_style.set_border_width_all(2)
 		card_style.set_corner_radius_all(3)
@@ -69,7 +69,10 @@ func _ready() -> void:
 		button.add_theme_stylebox_override("hover", card_hover)
 		button.add_theme_stylebox_override("pressed", card_hover)
 		button.add_theme_font_size_override("font_size", 9)
-		button.add_theme_color_override("font_color", Color("#26362a") if available else Color("#a8afa1"))
+		button.add_theme_color_override("font_color", Color("#fff4d2"))
+		button.add_theme_color_override("font_disabled_color", Color("#b2b7a4"))
+		button.add_theme_color_override("font_outline_color", Color("#20352d"))
+		button.add_theme_constant_override("outline_size", 2)
 		button.pressed.connect(_on_level_pressed.bind(number))
 		_buttons.append(button)
 	var back := UI_THEME.button(self, "VOLVER", Rect2(230, 316, 180, 30))

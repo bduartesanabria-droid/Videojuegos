@@ -49,6 +49,9 @@ func _ready() -> void:
 	level_length = float(level_config["length"])
 	name = "Level%d_%s" % [level_number, String(level_config["name"]).replace(" ", "")]
 	_build_level()
+	if bool(level_config["boss"]) and GameState.has_collected(&"boss_forest_guardian"):
+		_boss_defeated = true
+		call_deferred("_on_goal_reached")
 
 
 func _process(_delta: float) -> void:
@@ -158,15 +161,23 @@ func _tile_row(start_x: float, top: float, width: float) -> void:
 func _add_collectibles() -> void:
 	var coin_positions: Array = level_config["coins"]
 	total_coins = coin_positions.size()
-	for coin_position in coin_positions:
+	for index in coin_positions.size():
+		var persistence_id := StringName("level_%d_coin_%03d" % [level_number, index])
+		if GameState.has_collected(persistence_id):
+			continue
 		var coin := COIN_SCENE.instantiate()
-		coin.position = coin_position
+		coin.position = coin_positions[index]
+		coin.persistence_id = persistence_id
 		coin.collected.connect(_on_coin_collected)
 		add_child(coin)
 
-	for crystal_position in level_config["crystals"]:
+	for index in level_config["crystals"].size():
+		var persistence_id := StringName("level_%d_crystal_%03d" % [level_number, index])
+		if GameState.has_collected(persistence_id):
+			continue
 		var crystal := CRYSTAL_SCENE.instantiate()
-		crystal.position = crystal_position
+		crystal.position = level_config["crystals"][index]
+		crystal.persistence_id = persistence_id
 		crystal.crystal_collected.connect(_on_crystal_collected)
 		add_child(crystal)
 
@@ -174,8 +185,12 @@ func _add_collectibles() -> void:
 func _add_enemies() -> void:
 	for index in level_config["enemies"].size():
 		var data: Dictionary = level_config["enemies"][index]
+		var persistence_id := StringName("level_%d_enemy_%02d" % [level_number, index])
+		if GameState.has_collected(persistence_id):
+			continue
 		var enemy := ENEMY_SCENE.instantiate()
 		enemy.name = "Enemy_%02d" % (index + 1)
+		enemy.persistence_id = persistence_id
 		enemy.variant = index + level_number
 		enemy.behavior_mode = int(data["mode"])
 		enemy.health = int(data["health"])
@@ -196,12 +211,20 @@ func _add_level_objects() -> void:
 		var checkpoint := CHECKPOINT_SCENE.instantiate()
 		checkpoint.level_number = level_number
 		checkpoint.position = checkpoint_position
+		checkpoint.is_active = (
+			GameState.checkpoint_level == level_number
+			and GameState.checkpoint_position.distance_to(checkpoint_position + checkpoint.respawn_offset) < 1.0
+		)
 		add_child(checkpoint)
 
 	for index in level_config["chests"].size():
 		var data: Dictionary = level_config["chests"][index]
+		var persistence_id := StringName("level_%d_chest_%02d" % [level_number, index])
+		if GameState.has_collected(persistence_id):
+			continue
 		var chest := CHEST_SCENE.instantiate()
 		chest.name = "SecretChest_%02d" % index if bool(data["secret"]) else "Chest_%02d" % index
+		chest.persistence_id = persistence_id
 		chest.position = data["position"]
 		chest.reward_type = int(data["reward"])
 		chest.reward_amount = int(data["amount"])
@@ -233,7 +256,7 @@ func _add_player() -> void:
 	GameState.begin_level(level_number, PLAYER_SPAWN)
 	player = PLAYER_SCENE.instantiate()
 	player.name = "Player"
-	player.position = PLAYER_SPAWN
+	player.position = GameState.get_respawn_position(level_number, PLAYER_SPAWN)
 	player.health_changed.connect(_on_health_changed)
 	player.died.connect(_on_player_died)
 	add_child(player)
@@ -256,6 +279,9 @@ func _add_player() -> void:
 
 func _add_boss() -> void:
 	if not bool(level_config["boss"]):
+		return
+	if GameState.has_collected(&"boss_forest_guardian"):
+		_boss_defeated = true
 		return
 	boss = BOSS_SCENE.instantiate()
 	boss.name = "ForestGuardian"
@@ -425,6 +451,7 @@ func _on_boss_phase_changed(phase: int) -> void:
 func _on_boss_defeated(points: int) -> void:
 	_boss_defeated = true
 	GameState.record_enemy_defeat(points)
+	AudioManager.play_sfx(&"portal")
 	if is_instance_valid(boss_card):
 		boss_card.visible = true
 	if is_instance_valid(boss_caption):

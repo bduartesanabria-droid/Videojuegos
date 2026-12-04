@@ -13,12 +13,14 @@ config_version=5
 config/name="Aventuras en el Bosque"
 run/main_scene="res://scenes/menus/Main.tscn"
 config/features=PackedStringArray("4.7")
+config/icon="res://assets/icon.svg"
 
 [autoload]
 
 GameState="*res://scripts/managers/game_state.gd"
 SettingsManager="*res://scripts/managers/settings_manager.gd"
 AudioManager="*res://scripts/managers/audio_manager.gd"
+SaveManager="*res://scripts/managers/save_manager.gd"
 
 [display]
 
@@ -27,7 +29,6 @@ window/size/viewport_height=360
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="viewport"
-window/stretch/aspect="keep"
 
 [rendering]
 

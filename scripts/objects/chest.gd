@@ -10,6 +10,7 @@ enum RewardType { COINS, CRYSTALS, ABILITY }
 @export_range(1, 25) var reward_amount := 5
 @export var ability_id: StringName = &"double_jump"
 @export var secret_cache := false
+@export var persistence_id: StringName = &""
 
 var _opened := false
 var _time := 0.0
@@ -62,7 +63,11 @@ func _draw() -> void:
 func _on_body_entered(body: Node2D) -> void:
 	if _opened or not body.is_in_group("player"):
 		return
+	if GameState.has_collected(persistence_id):
+		queue_free()
+		return
 	_opened = true
+	GameState.mark_collected(persistence_id)
 	set_deferred("monitoring", false)
 	var open_tween := create_tween()
 	open_tween.tween_method(_set_open_progress, 0.0, 1.0, 0.28)

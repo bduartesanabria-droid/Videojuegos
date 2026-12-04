@@ -1,9 +1,8 @@
 # Aventuras en el Bosque
 
-Plataformas 2D de pixel art, desarrollado con **Godot 4.7.2**, GDScript y
-pensado para Windows PC. Incluye cinco niveles largos e independientes, combate,
-exploración, secretos y un jefe final. La progresión se conserva durante la
-partida; todavía no hay guardado entre ejecuciones.
+Plataformas 2D de Pixel Art, desarrollado con **Godot 4.7.2** para Windows PC.
+Incluye cinco niveles independientes, exploración, combate, secretos, jefe final,
+menús y guardado local del progreso y las opciones.
 
 ## Ejecutar
 
@@ -17,6 +16,7 @@ configurada.
 - **Saltar:** `Espacio`, `W`, flecha arriba o `Enter`.
 - **Atacar:** `F` (disparo horizontal).
 - **Pausar/reanudar:** `Esc`.
+- **Reasignar teclas:** desde **Opciones → Controles**.
 - **Derrotar enemigos:** salta encima o dispárales.
 
 ## Contenido
@@ -29,8 +29,19 @@ configurada.
 - Doble salto desbloqueable en cofres.
 - Resolución interna de 640 × 360, ventana de 1280 × 720 y filtro Nearest.
 
+## Estructura del proyecto
+
+- `scenes/levels/`: las cinco escenas de fase y el entorno.
+- `scenes/ui/` y `scripts/ui/`: menús, pausa, opciones, créditos y resultados.
+- `scripts/managers/`: progresión, audio, opciones, escenas y guardado.
+- `assets/audio/`: música y efectos originales; `assets/`: arte y recursos.
+- `tests/`: pruebas automáticas y generadores de capturas.
+- `docs/`: informe técnico y guía de validación manual.
+
 Los sprites se extrajeron de las hojas de recursos incluidas en
 `Aventuras_en_el_Bosque_Recursos_Pixel_Art_Fase_2/`.
+El icono original de escritorio está en `assets/icon.svg` (Windows exporta
+`assets/icon.ico`, generado con `tools/generate_windows_icon.py`).
 Los cuadros de animación se normalizaron a 160 × 176 píxeles para mantener la
 línea de los pies alineada durante el movimiento.
 No hay un sprite dedicado para recibir daño: se reutiliza una pose de caída y
@@ -60,9 +71,8 @@ para esos elementos.
 
 ## Mecánicas de la Etapa 4
 
-- `GameState` es un autoload para puntuación, monedas, cristales, habilidades y
-  checkpoints durante la partida. El progreso todavía no se guarda entre
-  ejecuciones.
+- `GameState` mantiene puntuación, monedas, cristales, vidas, habilidades y
+  checkpoints; `SaveManager` persiste el progreso entre ejecuciones.
 - Puntuación configurable: moneda 10, cristal 50 y enemigo 20 puntos.
 - Hay proyectiles del jugador y enemigos, con tiempo de espera y límite de
   proyectiles simultáneos para el jugador. La tecla de ataque es configurable
@@ -105,18 +115,38 @@ producir un sprite/hoja de animación dedicado para el Guardián.
 
 - Menú principal con fondo animado, botones estilizados, selección de niveles,
   opciones, créditos y salida.
-- La selección desbloquea niveles al completar el anterior durante la sesión.
-  No guarda el progreso al cerrar el juego.
+- La selección desbloquea niveles al completar el anterior; el progreso
+  desbloqueado se conserva entre ejecuciones.
 - Escape pausa la partida: el árbol de juego se congela y se puede continuar,
   reiniciar el nivel, abrir opciones o volver al menú.
 - Opciones para buses Master/Music/SFX, mute, resolución de ventana,
-  pantalla completa, VSync y reasignación de teclas. Se aplican en memoria.
+  pantalla completa, VSync y reasignación de teclas; se guardan en el perfil.
 - Pantallas de nivel completado, derrota y victoria muestran estadísticas.
 - HUD con pulso al recoger monedas/cristales y cambiar vidas.
 - Siete bucles musicales y quince efectos originales, sintetizados sin muestras
   de terceros y distribuidos bajo **CC0 1.0**. Las atribuciones del arte existente
   no se inventan: sus hojas no contienen información verificable de autor/licencia.
+- El perfil versionado vive en `user://aventuras_en_el_bosque/` y usa dos slots
+  JSON con checksum y recuperación ante corrupción.
 - Capturas de las interfaces: `screenshots/etapa6/`.
+
+## Etapa 7: guardado y distribución
+
+`SaveManager` (autoload) guarda el progreso y opciones en
+`user://aventuras_en_el_bosque/profile_a.json` / `profile_b.json`. Conserva
+desbloqueos, mejor puntuación, contadores acumulados, habilidad permanente,
+estado de partida, checkpoint, identificadores de coleccionables ya cobrados,
+volúmenes, modo/resolución de ventana, VSync y teclas. El formato JSON v1 valida
+datos y checksum; los dos slots permiten recuperar una copia anterior si la otra
+se daña. Al reanudar, el jugador vuelve al checkpoint y los objetos ya cobrados
+no vuelven a dar premios.
+
+El preset Windows Desktop de 64 bits está en `export_presets.cfg`; el ejecutable
+no se generó porque faltan las plantillas oficiales 4.7.2 en este equipo.
+`docs/ETAPA7.md` incluye los pasos exactos y las medidas headless observadas.
+El perfil se almacena en `user://aventuras_en_el_bosque/`. El proyecto se
+desarrolló con Godot 4.7.2; no se publican requisitos mínimos de CPU/GPU porque
+no se midieron en computadores Windows de destino.
 
 ## Pruebas automáticas
 
@@ -129,6 +159,29 @@ godot --headless --path . --script res://tests/functional_test.gd
 La suite de `tests/functional_test.gd` cubre movimiento, combate, niveles,
 transiciones, jefe y final. `tests/etapa6_test.gd` verifica menús, bloqueo y
 desbloqueo, pausa, opciones, audio, controles y créditos.
+
+Para ejecutar las pruebas específicas de interfaz:
+
+```text
+godot --headless --path . --script res://tests/etapa6_test.gd
+```
+
+Para comprobar guardado, reapertura, recuperación y migración, ejecutar estos
+dos comandos en orden (la segunda prueba verifica lo escrito por la primera):
+
+```text
+godot --headless --path . --script res://tests/persistence_write_test.gd
+godot --headless --path . --script res://tests/persistence_read_test.gd
+```
+
+Para obtener métricas del profiler headless:
+
+```text
+godot --headless --path . --script res://tests/performance_audit.gd
+```
+
+La guía de uso manual está en `docs/PRUEBAS_MANUALES.md`; el informe técnico,
+guardado, rendimiento y limitaciones está en `docs/ETAPA7.md`.
 
 Para regenerar las capturas visuales de la Etapa 4:
 
@@ -152,3 +205,16 @@ Para capturar las pantallas de la interfaz:
 ```text
 godot --path . --script res://tests/capture_ui.gd
 ```
+
+El preset Windows Desktop de 64 bits está en `export_presets.cfg`. Antes de
+exportar, instala la plantilla oficial de Godot 4.7.2 desde **Editor → Manage
+Export Templates** y ejecuta:
+
+```text
+godot --path . --export-release "Windows Desktop" build/windows/Aventuras_en_el_Bosque.exe
+```
+
+En el equipo de desarrollo no están instaladas las plantillas, por lo que todavía
+no se generó ni verificó un ejecutable. Consulta `docs/ETAPA7.md`.
+No se publican requisitos mínimos de CPU/GPU porque no se midieron en equipos
+Windows de destino.

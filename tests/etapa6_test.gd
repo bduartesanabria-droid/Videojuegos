@@ -25,13 +25,16 @@ func _run_tests() -> void:
 	print("=== Pruebas de interfaz y experiencia: Etapa 6 ===")
 	_settings = root.get_node_or_null("SettingsManager")
 	_audio = root.get_node_or_null("AudioManager")
+	var save_manager := root.get_node_or_null("SaveManager")
 	var game_state := root.get_node_or_null("GameState")
 	_check(_settings != null, "SettingsManager está configurado")
 	_check(_audio != null, "AudioManager está configurado")
+	_check(save_manager != null, "SaveManager está configurado")
 	_check(game_state != null, "GameState está disponible")
-	if _settings == null or _audio == null or game_state == null:
+	if _settings == null or _audio == null or save_manager == null or game_state == null:
 		_finish()
 		return
+	save_manager.call("set_test_storage", "ui", true)
 	game_state.call("reset_run")
 
 	var main_scene := load("res://scenes/menus/Main.tscn") as PackedScene
@@ -46,6 +49,14 @@ func _run_tests() -> void:
 	for button_text in ["JUGAR", "SELECCIONAR NIVEL", "OPCIONES", "CRÉDITOS", "SALIR"]:
 		_check(_find_button(_main.get("ui_layer"), button_text) != null, "El menú incluye «%s»" % button_text)
 	_check(String(_audio.get("current_track")) == "menu", "El menú inicia su música original")
+	_audio.call("play_sfx", &"coin")
+	var any_sfx_playing := false
+	var sfx_players: Array = _audio.get("_sfx_players")
+	for sfx_player in sfx_players:
+		var player := sfx_player as AudioStreamPlayer
+		if player.playing:
+			any_sfx_playing = true
+	_check(any_sfx_playing, "AudioManager reproduce efectos en su pool")
 
 	var levels_button := _find_button(_main.get("ui_layer"), "SELECCIONAR NIVEL")
 	levels_button.pressed.emit()
@@ -68,15 +79,32 @@ func _run_tests() -> void:
 
 	var current_level := _main.get("current_level") as Node
 	var mover := _find_group_node(current_level, &"moving_platforms")
+	var player := current_level.get("player") as CharacterBody2D
+	player.call("_try_attack")
+	await _wait_frames(2)
+	var projectile := _find_group_node(current_level, &"player_projectiles") as Node2D
+	_check(projectile != null, "La prueba crea un proyectil antes de pausar")
+	var projectile_start := projectile.global_position if projectile != null else Vector2.ZERO
+	var enemy := _find_group_node(current_level, &"enemies") as Node2D
+	var enemy_start := enemy.global_position if enemy != null else Vector2.ZERO
+	var lives_start := int(game_state.get("lives"))
 	var mover_start := (mover as Node2D).global_position
-	_main.call("_open_pause")
+	var pause_event := InputEventAction.new()
+	pause_event.action = "pause"
+	pause_event.pressed = true
+	_main.call("_unhandled_input", pause_event)
 	await process_frame
 	_check(paused, "Escape abre el menú y pausa el árbol")
 	_check(String(_main.get("current_screen")) == "pause", "La interfaz de pausa queda visible")
 	for button_text in ["CONTINUAR", "REINICIAR NIVEL", "OPCIONES", "VOLVER AL MENÚ"]:
 		_check(_find_button(_main.get("ui_layer"), button_text) != null, "La pausa incluye «%s»" % button_text)
+	_main.call("_open_pause")
+	_check(_buttons_containing(_main.get("ui_layer"), "CONTINUAR").size() == 1, "La pausa no crea superposiciones duplicadas")
 	await create_timer(0.2, true).timeout
 	_check((mover as Node2D).global_position.distance_to(mover_start) < 0.1, "La pausa detiene las plataformas móviles")
+	_check(enemy != null and enemy.global_position.distance_to(enemy_start) < 0.1, "La pausa detiene los enemigos")
+	_check(projectile != null and projectile.global_position.distance_to(projectile_start) < 0.1, "La pausa congela los proyectiles")
+	_check(int(game_state.get("lives")) == lives_start, "El jugador no recibe daño mientras está en pausa")
 	var continue_button := _find_button(_main.get("ui_layer"), "CONTINUAR")
 	continue_button.pressed.emit()
 	await _wait_frames(2)
@@ -124,6 +152,14 @@ func _run_tests() -> void:
 	var vsync := _main.get("active_screen").find_child("VSyncToggle", true, false) as CheckBox
 	_check(resolution != null and resolution.item_count == 3, "Las opciones ofrecen tres resoluciones de ventana")
 	_check(fullscreen != null and vsync != null, "Las opciones muestran pantalla completa y VSync")
+	var screen_options: Node = _main.get("active_screen")
+	resolution.item_selected.emit(1)
+	_check(int(screen_options.get("selected_resolution_index")) == 1, "La resolución seleccionada se aplica en modo ventana")
+	screen_options.call("_set_fullscreen", false)
+	_check(not bool(screen_options.get("fullscreen_enabled")), "La opción de ventana se aplica")
+	screen_options.call("_set_vsync", false)
+	_check(not bool(screen_options.get("vsync_enabled")), "VSync se puede desactivar")
+	screen_options.call("_set_vsync", true)
 
 	_find_button(_main.get("ui_layer"), "CONTROLES").pressed.emit()
 	await process_frame
@@ -224,8 +260,12 @@ func _check(condition: bool, message: String) -> void:
 func _finish() -> void:
 	_completed = true
 	paused = false
+	var save_manager := root.get_node_or_null("SaveManager")
+	if save_manager != null:
+		save_manager.call("clear_test_storage")
 	if is_instance_valid(_main):
 		_main.queue_free()
-	_audio.call("stop_all")
-	await process_frame
+	_audio.call("shutdown_for_exit")
+	await create_timer(0.8, true).timeout
+	await _wait_frames(3)
 	quit(1 if failures > 0 else 0)

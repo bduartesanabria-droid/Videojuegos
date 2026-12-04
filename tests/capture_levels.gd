@@ -10,6 +10,7 @@ const LEVEL_PATHS := [
 ]
 
 var _game_state: Node
+var _save_manager: Node
 
 
 func _initialize() -> void:
@@ -18,10 +19,12 @@ func _initialize() -> void:
 
 func _capture_levels() -> void:
 	_game_state = root.get_node_or_null("GameState")
-	if _game_state == null:
-		push_error("No se encontró el autoload GameState.")
+	_save_manager = root.get_node_or_null("SaveManager")
+	if _game_state == null or _save_manager == null:
+		push_error("No se encontraron los autoloads necesarios para capturar.")
 		quit(1)
 		return
+	_save_manager.call("set_test_storage", "capture_levels", true)
 	var absolute_directory := ProjectSettings.globalize_path(OUTPUT_DIRECTORY)
 	if DirAccess.make_dir_recursive_absolute(absolute_directory) != OK:
 		push_error("No se pudo crear la carpeta de capturas: " + absolute_directory)
@@ -73,6 +76,7 @@ func _capture_levels() -> void:
 		await process_frame
 
 	print("Capturas de Etapa 5 guardadas en ", OUTPUT_DIRECTORY)
+	_save_manager.call("clear_test_storage")
 	quit()
 
 

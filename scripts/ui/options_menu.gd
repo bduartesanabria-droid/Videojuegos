@@ -12,7 +12,11 @@ const PAGE_NAMES := ["AUDIO", "PANTALLA", "CONTROLES"]
 var _content: Control
 var _selected_page := PAGE_AUDIO
 var _binding_buttons: Dictionary = {}
+var _tabs: Array[Button] = []
 var _mute_button: Button
+var selected_resolution_index := 0
+var fullscreen_enabled := false
+var vsync_enabled := true
 
 
 func _ready() -> void:
@@ -21,8 +25,9 @@ func _ready() -> void:
 	UI_THEME.title(self, "OPCIONES", "Ajusta sonido, pantalla y controles")
 	UI_THEME.panel(self, Rect2(31, 76, 578, 231), Color(0.025, 0.075, 0.058, 0.94))
 	for index in PAGE_NAMES.size():
-		var tab := UI_THEME.button(self, PAGE_NAMES[index], Rect2(78 + index * 162, 63, 154, 28), index == PAGE_AUDIO)
+		var tab := UI_THEME.button(self, PAGE_NAMES[index], Rect2(78 + index * 162, 63, 154, 28), true)
 		tab.pressed.connect(_show_page.bind(index))
+		_tabs.append(tab)
 	_content = Control.new()
 	_content.position = Vector2(49, 96)
 	_content.size = Vector2(542, 192)
@@ -42,6 +47,8 @@ func binding_updated(action: StringName) -> void:
 
 func _show_page(page: int) -> void:
 	_selected_page = page
+	for index in _tabs.size():
+		_tabs[index].modulate = Color.WHITE if index == page else Color(0.78, 0.78, 0.7)
 	for child in _content.get_children():
 		child.queue_free()
 	_binding_buttons.clear()
@@ -121,8 +128,8 @@ func _build_screen_page() -> void:
 	resolution.add_theme_stylebox_override("hover", option_style)
 	resolution.add_theme_color_override("font_color", Color("#26362a"))
 	resolution.add_theme_font_size_override("font_size", 10)
-	var current_size := DisplayServer.window_get_size()
-	var current_item := 0 if current_size.x <= 1280 else 1 if current_size.x <= 1600 else 2
+	var current_item := SettingsManager.resolution_index
+	selected_resolution_index = current_item
 	resolution.select(current_item)
 	resolution.item_selected.connect(_on_resolution_selected)
 	_content.add_child(resolution)
@@ -131,7 +138,8 @@ func _build_screen_page() -> void:
 	fullscreen.text = "PANTALLA COMPLETA"
 	fullscreen.position = Vector2(20, 56)
 	fullscreen.size = Vector2(240, 28)
-	fullscreen.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	fullscreen.button_pressed = SettingsManager.fullscreen
+	fullscreen_enabled = fullscreen.button_pressed
 	fullscreen.add_theme_color_override("font_color", Color("#fff4d2"))
 	fullscreen.add_theme_font_size_override("font_size", 10)
 	fullscreen.toggled.connect(_set_fullscreen)
@@ -141,7 +149,8 @@ func _build_screen_page() -> void:
 	vsync.text = "SINCRONIZACIÓN VERTICAL"
 	vsync.position = Vector2(20, 93)
 	vsync.size = Vector2(270, 28)
-	vsync.button_pressed = DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED
+	vsync.button_pressed = SettingsManager.vsync
+	vsync_enabled = vsync.button_pressed
 	vsync.add_theme_color_override("font_color", Color("#fff4d2"))
 	vsync.add_theme_font_size_override("font_size", 10)
 	vsync.toggled.connect(_set_vsync)
@@ -150,19 +159,18 @@ func _build_screen_page() -> void:
 
 
 func _on_resolution_selected(index: int) -> void:
-	var sizes := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
-	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
-		DisplayServer.window_set_size(sizes[index])
+	selected_resolution_index = index
+	SettingsManager.set_resolution(index)
 
 
 func _set_fullscreen(enabled: bool) -> void:
-	DisplayServer.window_set_mode(
-		DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED
-	)
+	fullscreen_enabled = enabled
+	SettingsManager.set_fullscreen(enabled)
 
 
 func _set_vsync(enabled: bool) -> void:
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if enabled else DisplayServer.VSYNC_DISABLED)
+	vsync_enabled = enabled
+	SettingsManager.set_vsync(enabled)
 
 
 func _build_controls_page() -> void:

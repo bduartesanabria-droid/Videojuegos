@@ -206,6 +206,7 @@ func _die() -> void:
 	set_collision_layer_value(1, false)
 	set_collision_mask_value(1, false)
 	$CollisionShape2D.set_deferred("disabled", true)
+	GameState.mark_collected(&"boss_forest_guardian")
 	VISUAL_EFFECTS.spawn_pixel_burst(get_parent(), global_position + Vector2(0, -40), Color("#ffe28a"), 34)
 	defeated.emit(score_reward)
 	AudioManager.play_sfx(&"boss_defeat")

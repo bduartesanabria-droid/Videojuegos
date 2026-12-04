@@ -11,10 +11,12 @@ func _initialize() -> void:
 
 func _capture_screens() -> void:
 	_game_state = root.get_node_or_null("GameState")
-	if _game_state == null:
-		push_error("No se encontró GameState.")
+	var save_manager := root.get_node_or_null("SaveManager")
+	if _game_state == null or save_manager == null:
+		push_error("No se encontraron los autoloads necesarios.")
 		quit(1)
 		return
+	save_manager.call("set_test_storage", "capture_ui", true)
 	var directory := ProjectSettings.globalize_path(OUTPUT_DIRECTORY)
 	if DirAccess.make_dir_recursive_absolute(directory) != OK:
 		push_error("No se pudo crear la carpeta de capturas: " + directory)
@@ -69,8 +71,10 @@ func _capture_screens() -> void:
 	_main.queue_free()
 	var audio_manager := root.get_node_or_null("AudioManager")
 	if audio_manager != null:
-		audio_manager.call("stop_all")
-	await _wait_frames(2)
+		audio_manager.call("shutdown_for_exit")
+	save_manager.call("clear_test_storage")
+	await create_timer(0.8, true).timeout
+	await _wait_frames(3)
 	quit()
 
 

@@ -8,6 +8,7 @@ const VISUAL_EFFECTS := preload("res://scripts/managers/visual_effects.gd")
 @export var bob_height := 5.0
 @export var bob_speed := 2.8
 @export var crystal_color := Color("#73e5ff")
+@export var persistence_id: StringName = &""
 
 var _start_y := 0.0
 var _time := 0.0
@@ -54,7 +55,7 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	_collected = true
 	set_deferred("monitoring", false)
-	GameState.record_crystal(score_value)
+	GameState.record_crystal(score_value, persistence_id)
 	AudioManager.play_sfx(&"crystal", 35)
 	crystal_collected.emit(score_value)
 	VISUAL_EFFECTS.spawn_pixel_burst(get_parent(), global_position, crystal_color, 14)

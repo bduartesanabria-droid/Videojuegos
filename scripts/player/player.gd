@@ -262,7 +262,7 @@ func _take_hit(amount: int = 1) -> void:
 		return
 	var hit_position := global_position
 	lives = maxi(lives - maxi(amount, 1), 0)
-	GameState.set("lives", lives)
+	GameState.set_lives(lives)
 	AudioManager.play_sfx(&"damage", 120)
 	invulnerability_time = 1.4
 	_damage_animation_timer = 0.32
